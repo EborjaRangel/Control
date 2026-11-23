@@ -287,7 +287,7 @@ export default function EventoDetalleClient() {
               </button>
             </>
           ) : null}
-          {isStaff && !esMovilizacion ? (
+          {isStaff ? (
             <button
               type="button"
               className="btn-secondary btn-responsive"
@@ -296,6 +296,7 @@ export default function EventoDetalleClient() {
                 exportarNoAsistieronEventoExcel(
                   evento.titulo,
                   lista.filter((d) => !d.asistio),
+                  { tipoOperacion: evento.tipoOperacion, estado: evento.estado },
                 )
               }
             >
@@ -522,7 +523,7 @@ export default function EventoDetalleClient() {
                     <div className="min-w-0">
                       <p className="break-words font-bold text-ink">{d.nombreCompleto}</p>
                       <p className="mt-1 text-xs text-ink-secondary">
-                        {d.tipo} · {d.colonia}
+                        {d.tipo} · {d.distritoLocal != null ? `Distrito ${d.distritoLocal}` : "Sin distrito"} · {d.colonia}
                         {esMovilizacion && d.asistio && d.totalMovilizados != null
                           ? ` · Total acumulado: ${d.totalMovilizados}`
                           : null}
@@ -557,11 +558,12 @@ export default function EventoDetalleClient() {
 
             <div className="desktop-only-table">
               <TableWrap>
-                <table className="w-full min-w-[880px] text-left text-sm">
+                <table className="w-full min-w-[980px] text-left text-sm">
                 <thead>
                   <tr className="border-b border-line text-xs text-ink-secondary">
                     <th className="py-2 pr-3">Dirigente</th>
-                    <th className="py-2 pr-3">Tipo</th>
+                    <th className="py-2 pr-3">Tipo de dirigente</th>
+                    <th className="py-2 pr-3">Distrito</th>
                     <th className="py-2 pr-3">Colonia</th>
                     <th className="py-2 pr-3">
                       {esMovilizacion ? "Total acumulado" : "Pasó lista"}
@@ -579,6 +581,9 @@ export default function EventoDetalleClient() {
                     <tr key={d.id} className="border-b border-line/60">
                       <td className="py-2.5 pr-3 font-medium text-ink">{d.nombreCompleto}</td>
                       <td className="py-2.5 pr-3 text-ink-secondary">{d.tipo}</td>
+                      <td className="py-2.5 pr-3 text-ink-secondary">
+                        {d.distritoLocal != null ? d.distritoLocal : "—"}
+                      </td>
                       <td className="py-2.5 pr-3 text-ink-secondary">{d.colonia}</td>
                       <td className="py-2.5 pr-3 text-ink-secondary">
                         {esMovilizacion

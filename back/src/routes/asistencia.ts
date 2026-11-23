@@ -21,6 +21,7 @@ import {
 import {
   buscarRecordDirigentesOrganizacionEnEvento,
   detalleAsistenciaDirigente,
+  distritoDeDirigente,
   enriquecerEvento,
   esFechaIso,
   faltasAsistenciaPorFecha,
@@ -225,6 +226,7 @@ router.get("/eventos/:id/pase", requireAsistenciaOrStaff, async (req, res) => {
           tipo: true,
           colonia: true,
           seccionElectoral: true,
+          distritoLocal: true,
           codigoQr: true,
         },
         orderBy: [{ primerApellido: "asc" }, { segundoApellido: "asc" }, { nombre: "asc" }],
@@ -241,6 +243,7 @@ router.get("/eventos/:id/pase", requireAsistenciaOrStaff, async (req, res) => {
               tipo: true,
               colonia: true,
               seccionElectoral: true,
+              distritoLocal: true,
             },
           },
           registradoPor: {
@@ -294,6 +297,7 @@ router.get("/eventos/:id/pase", requireAsistenciaOrStaff, async (req, res) => {
           tipo: d.tipo,
           colonia: d.colonia,
           seccionElectoral: d.seccionElectoral,
+          distritoLocal: distritoDeDirigente(d),
           codigoQr: d.codigoQr,
           asistio: evento.tipoOperacion === "MOVILIZACION" ? totalMov > 0 : Boolean(ultimo),
           totalMovilizados: evento.tipoOperacion === "MOVILIZACION" ? totalMov : null,
@@ -318,6 +322,7 @@ router.get("/eventos/:id/pase", requireAsistenciaOrStaff, async (req, res) => {
           tipo: r.dirigente.tipo,
           colonia: r.dirigente.colonia,
           seccionElectoral: r.dirigente.seccionElectoral,
+          distritoLocal: distritoDeDirigente(r.dirigente),
         },
       })),
     });

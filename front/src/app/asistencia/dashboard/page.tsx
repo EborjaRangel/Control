@@ -99,6 +99,7 @@ export default function AsistenciaDashboardPage() {
         d.nombreCompleto.toLowerCase().includes(q) ||
         d.colonia.toLowerCase().includes(q) ||
         d.seccionElectoral.includes(q) ||
+        String(d.distritoLocal ?? "").includes(q) ||
         d.eventos.some((ev) => ev.toLowerCase().includes(q)),
     );
   }, [buscar, faltasFecha?.faltas]);
@@ -110,7 +111,8 @@ export default function AsistenciaDashboardPage() {
       (d) =>
         d.nombreCompleto.toLowerCase().includes(q) ||
         d.colonia.toLowerCase().includes(q) ||
-        d.seccionElectoral.includes(q),
+        d.seccionElectoral.includes(q) ||
+        String(d.distritoLocal ?? "").includes(q),
     );
   }, [dirigentes, buscar]);
 
@@ -148,7 +150,7 @@ export default function AsistenciaDashboardPage() {
               disabled={loading || faltasFiltradas.length === 0}
               onClick={() => exportarFaltasFechaExcel(fechaFiltro, faltasFiltradas)}
             >
-              Generar Excel
+              Exportar a Excel
             </button>
           ) : (
             <button
@@ -241,7 +243,7 @@ export default function AsistenciaDashboardPage() {
         <input
           type="search"
           className="input-search"
-          placeholder="Buscar dirigente, colonia o sección…"
+          placeholder="Buscar dirigente, colonia, distrito o sección…"
           value={buscar}
           onChange={(e) => setBuscar(e.target.value)}
         />
@@ -283,7 +285,7 @@ export default function AsistenciaDashboardPage() {
                           {d.nombreCompleto}
                         </Link>
                         <p className="mt-1 text-xs text-ink-secondary">
-                          {d.tipo} · {d.colonia} · Sección {d.seccionElectoral}
+                          {d.tipo} · {d.distritoLocal != null ? `Distrito ${d.distritoLocal}` : "Sin distrito"} · {d.colonia} · Sección {d.seccionElectoral}
                         </p>
                         <p className="mt-1 text-xs text-ink-secondary">
                           {d.eventos.join(" · ")}
@@ -300,7 +302,8 @@ export default function AsistenciaDashboardPage() {
                     <thead>
                       <tr className="border-b border-line text-xs text-ink-secondary">
                         <th className="py-2 pr-3">Dirigente</th>
-                        <th className="py-2 pr-3">Tipo</th>
+                        <th className="py-2 pr-3">Tipo de dirigente</th>
+                        <th className="py-2 pr-3">Distrito</th>
                         <th className="py-2 pr-3">Colonia</th>
                         <th className="py-2 pr-3">Sección</th>
                         <th className="py-2">Eventos sin asistencia</th>
@@ -318,6 +321,9 @@ export default function AsistenciaDashboardPage() {
                             </Link>
                           </td>
                           <td className="py-2.5 pr-3 text-ink-secondary">{d.tipo}</td>
+                          <td className="py-2.5 pr-3 text-ink-secondary">
+                            {d.distritoLocal != null ? d.distritoLocal : "—"}
+                          </td>
                           <td className="py-2.5 pr-3 text-ink-secondary">{d.colonia}</td>
                           <td className="py-2.5 pr-3 text-ink-secondary">{d.seccionElectoral}</td>
                           <td className="py-2.5 text-ink-secondary">{d.eventos.join("; ")}</td>
@@ -350,7 +356,7 @@ export default function AsistenciaDashboardPage() {
                           {d.nombreCompleto}
                         </Link>
                         <p className="mt-1 text-xs text-ink-secondary">
-                          {d.tipo} · {d.colonia}
+                          {d.tipo} · {d.distritoLocal != null ? `Distrito ${d.distritoLocal}` : "Sin distrito"} · {d.colonia}
                         </p>
                       </div>
                     </div>
@@ -378,7 +384,8 @@ export default function AsistenciaDashboardPage() {
                     <thead>
                       <tr className="border-b border-line text-xs text-ink-secondary">
                         <th className="py-2 pr-3">Dirigente</th>
-                        <th className="py-2 pr-3">Tipo</th>
+                        <th className="py-2 pr-3">Tipo de dirigente</th>
+                        <th className="py-2 pr-3">Distrito</th>
                         <th className="py-2 pr-3">Colonia</th>
                         <th className="py-2 pr-3 text-center">Eventos</th>
                         <th className="py-2 pr-3 text-center">Asistencias</th>
@@ -397,6 +404,9 @@ export default function AsistenciaDashboardPage() {
                             </Link>
                           </td>
                           <td className="py-2.5 pr-3 text-ink-secondary">{d.tipo}</td>
+                          <td className="py-2.5 pr-3 text-ink-secondary">
+                            {d.distritoLocal != null ? d.distritoLocal : "—"}
+                          </td>
                           <td className="py-2.5 pr-3 text-ink-secondary">{d.colonia}</td>
                           <td className="py-2.5 pr-3 text-center">{d.eventosElegibles}</td>
                           <td className="py-2.5 pr-3 text-center font-semibold text-success-text">

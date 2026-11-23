@@ -45,6 +45,7 @@ export type DirigenteAsistenciaResumen = {
   tipo: string;
   colonia: string;
   seccionElectoral: string;
+  distritoLocal: number | null;
   eventosElegibles: number;
   asistencias: number;
   faltas: number;
@@ -77,6 +78,7 @@ export type PaseListaResponse = {
     tipo: string;
     colonia: string;
     seccionElectoral: string;
+    distritoLocal?: number | null;
     codigoQr: string;
     asistio: boolean;
     totalMovilizados?: number | null;
@@ -102,6 +104,7 @@ export type PaseListaResponse = {
       tipo: string;
       colonia: string;
       seccionElectoral: string;
+      distritoLocal?: number | null;
     };
   }[];
 };
@@ -188,12 +191,19 @@ export type FaltaAsistenciaFecha = {
   tipo: string;
   colonia: string;
   seccionElectoral: string;
+  distritoLocal: number | null;
   eventos: string[];
 };
 
 export type FaltasFechaResponse = {
   fecha: string;
-  eventos: { id: string; titulo: string; estado: EstadoEvento; hora: string }[];
+  eventos: {
+    id: string;
+    titulo: string;
+    estado: EstadoEvento;
+    hora: string;
+    tipoOperacion?: TipoOperacionEventoAsistencia;
+  }[];
   faltas: FaltaAsistenciaFecha[];
 };
 

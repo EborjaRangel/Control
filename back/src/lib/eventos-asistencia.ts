@@ -21,6 +21,10 @@ import {
 import { distritoLocalDeSeccion, seccionesDeDistritoLocal } from "./secciones-electorales.js";
 import { etiquetaUnidadTerritorial } from "./unidades-territoriales.js";
 
+export function distritoDeDirigente(d: { distritoLocal?: number | null; seccionElectoral: string }) {
+  return d.distritoLocal ?? distritoLocalDeSeccion(d.seccionElectoral);
+}
+
 export type EventoAlcanceFields = Pick<
   EventoAsistencia,
   | "alcance"
@@ -243,6 +247,7 @@ export async function resumenAsistenciaDirigentes() {
         tipo: true,
         colonia: true,
         seccionElectoral: true,
+        distritoLocal: true,
         unidadTerritorialId: true,
         activo: true,
         status: true,
@@ -283,6 +288,7 @@ export async function resumenAsistenciaDirigentes() {
       tipo: d.tipo,
       colonia: d.colonia,
       seccionElectoral: d.seccionElectoral,
+      distritoLocal: distritoDeDirigente(d),
       eventosElegibles,
       asistencias,
       faltas: eventosElegibles - asistencias,
@@ -364,6 +370,7 @@ export async function faltasAsistenciaPorFecha(fechaIso: string) {
     tipo: string;
     colonia: string;
     seccionElectoral: string;
+    distritoLocal: number | null;
     eventos: string[];
     primerApellido: string;
     segundoApellido: string | null;
@@ -384,6 +391,7 @@ export async function faltasAsistenciaPorFecha(fechaIso: string) {
           tipo: true,
           colonia: true,
           seccionElectoral: true,
+          distritoLocal: true,
         },
       }),
       prisma.registroAsistencia.findMany({
@@ -392,11 +400,15 @@ export async function faltasAsistenciaPorFecha(fechaIso: string) {
       }),
     ]);
     const asistieron = new Set(registros.map((r) => r.dirigenteId));
+    const tipoEv = ev.tipoOperacion === "MOVILIZACION" ? "Movilización" : "Pase de lista";
+    const estadoEv =
+      ev.estado === "CERRADO" ? "Cerrado" : ev.estado === "ABIERTO" ? "Abierto" : "Programado";
+    const etiquetaEvento = `${ev.titulo} (${tipoEv} · ${estadoEv})`;
     for (const d of elegibles) {
       if (asistieron.has(d.id)) continue;
       const existente = faltasMap.get(d.id);
       if (existente) {
-        existente.eventos.push(ev.titulo);
+        existente.eventos.push(etiquetaEvento);
         continue;
       }
       faltasMap.set(d.id, {
@@ -405,7 +417,8 @@ export async function faltasAsistenciaPorFecha(fechaIso: string) {
         tipo: d.tipo,
         colonia: d.colonia,
         seccionElectoral: d.seccionElectoral,
-        eventos: [ev.titulo],
+        distritoLocal: distritoDeDirigente(d),
+        eventos: [etiquetaEvento],
         primerApellido: d.primerApellido,
         segundoApellido: d.segundoApellido,
         nombre: d.nombre,
@@ -421,6 +434,7 @@ export async function faltasAsistenciaPorFecha(fechaIso: string) {
       tipo: fila.tipo,
       colonia: fila.colonia,
       seccionElectoral: fila.seccionElectoral,
+      distritoLocal: fila.distritoLocal,
       eventos: fila.eventos,
     }));
 
@@ -431,6 +445,7 @@ export async function faltasAsistenciaPorFecha(fechaIso: string) {
       titulo: e.titulo,
       estado: e.estado,
       hora: e.hora,
+      tipoOperacion: e.tipoOperacion,
     })),
     faltas,
   };
