@@ -7,6 +7,7 @@ import { apiFetch } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { TableWrap } from "@/components/TableWrap";
 import {
+  etiquetaDistritoExcel,
   exportarDashboardAsistenciaExcel,
   exportarFaltasFechaExcel,
 } from "@/lib/export-asistencia-excel";
@@ -285,7 +286,7 @@ export default function AsistenciaDashboardPage() {
                           {d.nombreCompleto}
                         </Link>
                         <p className="mt-1 text-xs text-ink-secondary">
-                          {d.tipo} · {d.distritoLocal != null ? `Distrito ${d.distritoLocal}` : "Sin distrito"} · {d.colonia} · Sección {d.seccionElectoral}
+                          {d.tipo} · {etiquetaDistritoExcel(d) || "Sin distrito"} · {d.colonia} · Sección {d.seccionElectoral}
                         </p>
                         <p className="mt-1 text-xs text-ink-secondary">
                           {d.eventos.join(" · ")}
@@ -322,7 +323,7 @@ export default function AsistenciaDashboardPage() {
                           </td>
                           <td className="py-2.5 pr-3 text-ink-secondary">{d.tipo}</td>
                           <td className="py-2.5 pr-3 text-ink-secondary">
-                            {d.distritoLocal != null ? d.distritoLocal : "—"}
+                            {etiquetaDistritoExcel(d) || "—"}
                           </td>
                           <td className="py-2.5 pr-3 text-ink-secondary">{d.colonia}</td>
                           <td className="py-2.5 pr-3 text-ink-secondary">{d.seccionElectoral}</td>
@@ -356,7 +357,7 @@ export default function AsistenciaDashboardPage() {
                           {d.nombreCompleto}
                         </Link>
                         <p className="mt-1 text-xs text-ink-secondary">
-                          {d.tipo} · {d.distritoLocal != null ? `Distrito ${d.distritoLocal}` : "Sin distrito"} · {d.colonia}
+                          {d.tipo} · {etiquetaDistritoExcel(d) || "Sin distrito"} · {d.colonia}
                         </p>
                       </div>
                     </div>
@@ -405,7 +406,7 @@ export default function AsistenciaDashboardPage() {
                           </td>
                           <td className="py-2.5 pr-3 text-ink-secondary">{d.tipo}</td>
                           <td className="py-2.5 pr-3 text-ink-secondary">
-                            {d.distritoLocal != null ? d.distritoLocal : "—"}
+                            {etiquetaDistritoExcel(d) || "—"}
                           </td>
                           <td className="py-2.5 pr-3 text-ink-secondary">{d.colonia}</td>
                           <td className="py-2.5 pr-3 text-center">{d.eventosElegibles}</td>

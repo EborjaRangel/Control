@@ -11,7 +11,7 @@ import { RegistroAsistenciaAdminAcciones } from "@/components/RegistroAsistencia
 import { TableWrap } from "@/components/TableWrap";
 import { apiFetch } from "@/lib/api";
 import { cn } from "@/lib/cn";
-import { exportarNoAsistieronEventoExcel } from "@/lib/export-asistencia-excel";
+import { etiquetaDistritoExcel, exportarNoAsistieronEventoExcel } from "@/lib/export-asistencia-excel";
 import {
   ESTADO_EVENTO_LABEL,
   TIPO_OPERACION_EVENTO_LABEL,
@@ -523,7 +523,7 @@ export default function EventoDetalleClient() {
                     <div className="min-w-0">
                       <p className="break-words font-bold text-ink">{d.nombreCompleto}</p>
                       <p className="mt-1 text-xs text-ink-secondary">
-                        {d.tipo} · {d.distritoLocal != null ? `Distrito ${d.distritoLocal}` : "Sin distrito"} · {d.colonia}
+                        {d.tipo} · {etiquetaDistritoExcel(d) || "Sin distrito"} · {d.colonia}
                         {esMovilizacion && d.asistio && d.totalMovilizados != null
                           ? ` · Total acumulado: ${d.totalMovilizados}`
                           : null}
@@ -582,7 +582,7 @@ export default function EventoDetalleClient() {
                       <td className="py-2.5 pr-3 font-medium text-ink">{d.nombreCompleto}</td>
                       <td className="py-2.5 pr-3 text-ink-secondary">{d.tipo}</td>
                       <td className="py-2.5 pr-3 text-ink-secondary">
-                        {d.distritoLocal != null ? d.distritoLocal : "—"}
+                        {etiquetaDistritoExcel(d) || "—"}
                       </td>
                       <td className="py-2.5 pr-3 text-ink-secondary">{d.colonia}</td>
                       <td className="py-2.5 pr-3 text-ink-secondary">
