@@ -18,6 +18,7 @@ import {
 type Props = {
   campanas: CampanaDifusionDTO[];
   registro?: RegistroDifusionDTO;
+  dirigenteId?: string;
   onSuccess: () => void;
   onCancel: () => void;
 };
@@ -35,7 +36,7 @@ function valoresIniciales(
   };
 }
 
-export function RegistroDifusionForm({ campanas, registro, onSuccess, onCancel }: Props) {
+export function RegistroDifusionForm({ campanas, registro, dirigenteId, onSuccess, onCancel }: Props) {
   const editando = Boolean(registro);
   const [uploadStatus, setUploadStatus] = useState<UploadImageStatus | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -68,6 +69,7 @@ export function RegistroDifusionForm({ campanas, registro, onSuccess, onCancel }
               headers: { "Content-Type": "application/json" },
               body: JSON.stringify({
                 campanaId: values.campanaId,
+                ...(dirigenteId && !editando ? { dirigenteId } : {}),
                 fotoUrl: values.fotoUrl,
                 lat: values.lat,
                 lng: values.lng,

@@ -19,6 +19,7 @@ export const campanaDifusionUpdateSchema = campanaDifusionCreateSchema;
 
 export const registroDifusionCreateSchema = Yup.object({
   campanaId: Yup.string().trim().required("Selecciona la campaña"),
+  dirigenteId: Yup.string().trim().optional(),
   fotoUrl: Yup.string().trim().required("La fotografía es obligatoria"),
   lat: Yup.number().required("Ubica el punto en el mapa").min(-90).max(90),
   lng: Yup.number().required("Ubica el punto en el mapa").min(-180).max(180),

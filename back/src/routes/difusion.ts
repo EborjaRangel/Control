@@ -243,9 +243,20 @@ router.post("/registros", async (req, res) => {
       stripUnknown: true,
     });
 
-    const dirigenteId = req.user?.dirigenteId;
-    if (!dirigenteId || !req.user) {
-      res.status(403).json({ error: "Solo dirigentes pueden registrar acciones de difusión" });
+    if (!req.user) {
+      res.status(403).json({ error: "No autorizado" });
+      return;
+    }
+
+    const dirigenteId = isStaffRol(req.user.rol)
+      ? data.dirigenteId?.trim() || ""
+      : req.user.dirigenteId ?? "";
+    if (!dirigenteId) {
+      res.status(403).json({
+        error: isStaffRol(req.user.rol)
+          ? "Indica el dirigente de la acción"
+          : "Solo dirigentes pueden registrar acciones de difusión",
+      });
       return;
     }
 

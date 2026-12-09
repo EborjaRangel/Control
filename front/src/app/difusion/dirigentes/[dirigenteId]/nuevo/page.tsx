@@ -12,8 +12,8 @@ import type { DirigenteDifusionPanelDTO } from "@/lib/difusion";
 export default function NuevoRegistroDifusionPage() {
   const { dirigenteId } = useParams<{ dirigenteId: string }>();
   const router = useRouter();
-  const { user } = useAuth();
-  const esPropio = user?.dirigenteId === dirigenteId;
+  const { isStaff, user } = useAuth();
+  const puedeRegistrarAqui = isStaff || user?.dirigenteId === dirigenteId;
   const [panel, setPanel] = useState<DirigenteDifusionPanelDTO | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -24,12 +24,12 @@ export default function NuevoRegistroDifusionPage() {
   }, [dirigenteId]);
 
   useEffect(() => {
-    if (!canViewOwnDirigente(user, dirigenteId) || !esPropio) {
+    if (!canViewOwnDirigente(user, dirigenteId) || !puedeRegistrarAqui) {
       router.replace(`/difusion/dirigentes/${dirigenteId}`);
       return;
     }
     void load();
-  }, [user, dirigenteId, esPropio, router, load]);
+  }, [user, dirigenteId, puedeRegistrarAqui, router, load]);
 
   if (loading) return <p className="text-ink-secondary">Cargando…</p>;
   if (!panel || panel.campanasActivas.length === 0) {
@@ -53,6 +53,7 @@ export default function NuevoRegistroDifusionPage() {
       </div>
       <RegistroDifusionForm
         campanas={panel.campanasActivas}
+        dirigenteId={isStaff ? dirigenteId : undefined}
         onSuccess={() => router.push(`/difusion/dirigentes/${dirigenteId}`)}
         onCancel={() => router.push(`/difusion/dirigentes/${dirigenteId}`)}
       />

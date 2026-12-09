@@ -93,7 +93,8 @@ export default function DirigenteDifusionPage() {
   }
 
   const d = panel.dirigente;
-  const puedeRegistrar = !isStaff && panel.campanasActivas.length > 0 && d.activo;
+  const puedeRegistrar =
+    panel.campanasActivas.length > 0 && d.activo && (isStaff || user?.dirigenteId === dirigenteId);
   const campanaSeleccionada = campanasOpciones.find((c) => c.id === campanaId);
 
   return (
