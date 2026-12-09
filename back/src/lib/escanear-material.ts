@@ -6,6 +6,7 @@ import { nombreCompleto } from "./dirigentes.js";
 import { registrarAuditoria } from "./audit.js";
 import { usuarioPaseListaPorClave } from "./usuario-pase-lista.js";
 import {
+  cantidadMovilizacionDesdeCuerpo,
   claveDesdeEscaneo,
   eventoIdDesdeEscaneo,
   rawCodigoDesdeEscaneo,
@@ -21,6 +22,8 @@ export const MENSAJE_SIN_ENTREGA_ABIERTA = "No hay una entrega de material abier
 export const MENSAJE_CLAVE_INCORRECTA = "Código incorrecto";
 export const MENSAJE_QR_INVALIDO = "El QR es inválido";
 export const MENSAJE_NO_CONVOCADO = "El dirigente no está en la lista de este evento";
+export const MENSAJE_CANTIDAD_MATERIAL = "Indica la cantidad de material (número entero mayor que cero)";
+const CANTIDAD_MATERIAL_MAX = 100_000;
 
 export type EventoEntregaResumen = { id: string; titulo: string };
 
@@ -47,6 +50,7 @@ export type ResultadoEscaneoMaterial =
         seccionElectoral: string;
       };
       registradoAt: string;
+      cantidad: number;
     }
   | {
       ok: false;
@@ -56,6 +60,7 @@ export type ResultadoEscaneoMaterial =
         | "ENTREGA_CERRADA"
         | "MATERIAL_DUPLICADO"
         | "CLAVE_INCORRECTA"
+        | "CANTIDAD_INVALIDA"
         | "NO_CONVOCADO";
       mensaje: string;
       evento?: EventoEntregaResumen;
@@ -146,10 +151,20 @@ export async function estadoEntregaMaterial(): Promise<EstadoEntregaMaterial> {
   return { abierto: false, evento: null, eventos: [], mensaje: MENSAJE_SIN_ENTREGA_ABIERTA };
 }
 
+export function cantidadMaterialValida(cantidad: number | undefined): cantidad is number {
+  return (
+    typeof cantidad === "number" &&
+    Number.isInteger(cantidad) &&
+    cantidad >= 1 &&
+    cantidad <= CANTIDAD_MATERIAL_MAX
+  );
+}
+
 export async function procesarEscaneoMaterial(input: {
   raw: string;
   eventoId?: string;
   registradoPorId?: string | null;
+  cantidad?: number;
   req?: Request;
 }): Promise<ResultadoEscaneoMaterial> {
   const codigoQr = codigoQrDesdeTextoQr(input.raw);
@@ -269,6 +284,18 @@ export async function procesarEscaneoMaterial(input: {
     };
   }
 
+  if (!cantidadMaterialValida(input.cantidad)) {
+    return {
+      ok: false,
+      status: 400,
+      codigo: "CANTIDAD_INVALIDA",
+      mensaje: MENSAJE_CANTIDAD_MATERIAL,
+      evento: { id: evento.id, titulo: evento.titulo },
+      dirigente: dirigenteResumen,
+    };
+  }
+  const cantidadEntregada = input.cantidad;
+
   try {
     const registro = await prisma.registroEntregaMaterial.create({
       data: {
@@ -279,7 +306,7 @@ export async function procesarEscaneoMaterial(input: {
           create: asignaciones.map((a) => ({
             descripcion: a.descripcion,
             fotoUrl: a.fotoUrl,
-            cantidad: a.cantidad,
+            cantidad: cantidadEntregada,
           })),
         },
       },
@@ -309,6 +336,7 @@ export async function procesarEscaneoMaterial(input: {
         eventoId: evento.id,
         eventoTitulo: evento.titulo,
         lineas: asignaciones.length,
+        cantidad: cantidadEntregada,
         origen: input.eventoId ? "pase_lista" : "camara_qr",
       },
     }).catch((err) => console.error("[audit][material-escaneo]", err));
@@ -327,6 +355,7 @@ export async function procesarEscaneoMaterial(input: {
         seccionElectoral: registro.dirigente.seccionElectoral,
       },
       registradoAt: registro.registradoAt.toISOString(),
+      cantidad: cantidadEntregada,
     };
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
@@ -351,6 +380,7 @@ export function cuerpoRespuestaEscaneoMaterial(resultado: ResultadoEscaneoMateri
       evento: resultado.evento,
       dirigente: resultado.dirigente,
       registradoAt: resultado.registradoAt,
+      cantidad: resultado.cantidad,
     };
   }
   return {
@@ -428,6 +458,7 @@ export async function manejarEscaneoMaterialHttp(req: Request, res: Response) {
       raw: rawCodigoDesdeEscaneo(req),
       eventoId,
       registradoPorId: operador.id,
+      cantidad: cantidadMovilizacionDesdeCuerpo(req.body),
       req,
     });
     res.status(resultado.status).json(cuerpoRespuestaEscaneoMaterial(resultado));

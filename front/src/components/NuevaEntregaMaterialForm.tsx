@@ -171,7 +171,7 @@ export function NuevaEntregaMaterialForm({ onSuccess, onCancel }: Props) {
               />
             </label>
             <label className="block">
-              <span className="label">Cantidad entregada</span>
+              <span className="label">Cantidad de referencia</span>
               <input
                 type="number"
                 min={1}
@@ -183,6 +183,9 @@ export function NuevaEntregaMaterialForm({ onSuccess, onCancel }: Props) {
                   })
                 }
               />
+              <p className="mt-1 text-xs text-ink-secondary">
+                Es la misma para el paquete. Al escanear se captura la cantidad real de cada dirigente.
+              </p>
             </label>
             <div>
               <span className="label">Foto del material</span>

@@ -1,7 +1,7 @@
 import { Router } from "express";
 import { ValidationError } from "yup";
 import { prisma } from "../lib/prisma.js";
-import { rawCodigoDesdeEscaneo } from "../lib/escanear-asistencia.js";
+import { cantidadMovilizacionDesdeCuerpo, rawCodigoDesdeEscaneo } from "../lib/escanear-asistencia.js";
 import {
   cuerpoRespuestaEscaneoMaterial,
   procesarEscaneoMaterial,
@@ -245,6 +245,11 @@ router.get("/eventos/:id/pase", requireAsistenciaOrStaff, async (req, res) => {
             fotoUrl: a.fotoUrl,
             cantidad: a.cantidad,
           })),
+          materialesEntregados: (entrega?.lineas ?? []).map((linea) => ({
+            descripcion: linea.descripcion,
+            fotoUrl: linea.fotoUrl,
+            cantidad: linea.cantidad,
+          })),
         };
       });
 
@@ -377,6 +382,7 @@ router.post("/eventos/:id/registrar", requireAsistenciaOrStaff, async (req, res)
       raw: rawCodigoDesdeEscaneo(req),
       eventoId: id,
       registradoPorId: req.user?.sub ?? null,
+      cantidad: cantidadMovilizacionDesdeCuerpo(req.body),
       req,
     });
     res.status(resultado.status).json(cuerpoRespuestaEscaneoMaterial(resultado));

@@ -89,7 +89,7 @@ export default function MaterialEntregadoDirigentePage() {
                   />
                   <div className="text-sm">
                     <p className="font-medium text-ink">{l.descripcion}</p>
-                    <p className="text-ink-secondary">Cantidad: {l.cantidad}</p>
+                    <p className="font-semibold text-ink">Cantidad entregada: {l.cantidad}</p>
                   </div>
                 </li>
               ))}

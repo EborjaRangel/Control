@@ -52,6 +52,7 @@ export type PaseEntregaMaterialItem = {
   registradoAt: string | null;
   registradoPor: { id: string; username: string } | null;
   materialesAsignados: LineaMaterialDTO[];
+  materialesEntregados?: LineaMaterialDTO[];
 };
 
 export type ResumenDistritoEntrega = {

@@ -326,7 +326,10 @@ export default function EntregaMaterialDetalleClient() {
                     </td>
                     <td>{d.distritoLabel}</td>
                     <td className="text-sm">
-                      {d.materialesAsignados.map((m, i) => (
+                      {(d.entregado && d.materialesEntregados?.length
+                        ? d.materialesEntregados
+                        : d.materialesAsignados
+                      ).map((m, i) => (
                         <div key={i}>
                           {m.cantidad}× {m.descripcion}
                         </div>

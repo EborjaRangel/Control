@@ -25,6 +25,7 @@ type CodigoEscaneoMaterial =
   | "QR_INVALIDO"
   | "ENTREGA_CERRADA"
   | "CLAVE_INCORRECTA"
+  | "CANTIDAD_INVALIDA"
   | "NO_CONVOCADO";
 
 type EventoPase = { id?: string; titulo?: string; tipoOperacion?: "PASE_LISTA" | "MOVILIZACION" };
@@ -128,6 +129,7 @@ export default function RegistrarAsistenciaClient() {
   const [modo, setModo] = useState<ModoPase>("asistencia");
   const [clave, setClave] = useState("");
   const [cantidadMovilizacion, setCantidadMovilizacion] = useState("");
+  const [cantidadMaterial, setCantidadMaterial] = useState("");
   const [enviando, setEnviando] = useState(false);
   const [visual, setVisual] = useState<Visual>("cargando");
   const [mensaje, setMensaje] = useState<string | null>(null);
@@ -253,7 +255,16 @@ export default function RegistrarAsistenciaClient() {
     }
 
     let cantidadNum: number | undefined;
-    if (modoEnvio === "asistencia" && tipoOperacionEvento === "MOVILIZACION") {
+    if (modoEnvio === "material") {
+      const n = Number.parseInt(cantidadMaterial.trim(), 10);
+      if (!Number.isFinite(n) || n < 1) {
+        setEnviando(false);
+        setMensaje("Indica la cantidad de material (número entero mayor que cero)");
+        setVisual("formulario");
+        return;
+      }
+      cantidadNum = n;
+    } else if (modoEnvio === "asistencia" && tipoOperacionEvento === "MOVILIZACION") {
       const n = Number.parseInt(cantidadMovilizacion.trim(), 10);
       if (!Number.isFinite(n) || n < 1) {
         setEnviando(false);
@@ -282,8 +293,15 @@ export default function RegistrarAsistenciaClient() {
         modoEnvio === "asistencia" &&
         res.ok &&
         (data.codigo === "ASISTENCIA_TOMADA" || data.codigo === "MOVILIZACION_REGISTRADA");
+      const exitoMaterial = modoEnvio === "material" && res.ok && data.codigo === "MATERIAL_ENTREGADO";
 
-      if (exitoAsistencia) {
+      if (exitoMaterial) {
+        setMensaje("Éxito");
+        const partes = [nombreDir, cantidadEsteEscaneo != null ? `Cantidad: ${cantidadEsteEscaneo}` : null].filter(
+          Boolean,
+        );
+        setDetalle(partes.length > 0 ? partes.join(" · ") : null);
+      } else if (exitoAsistencia) {
         setMensaje("Éxito");
         if (data.codigo === "MOVILIZACION_REGISTRADA" && nombreDir && cantidadEsteEscaneo != null) {
           setDetalle(
@@ -366,7 +384,7 @@ export default function RegistrarAsistenciaClient() {
   const instruccion = esperandoEvento
     ? "Elige el evento abierto e ingresa el código"
     : modoVisible === "material"
-      ? "Ingresa el código para registrar la entrega de material"
+      ? "Captura la cantidad de material y después el código de quien escanea"
       : "Ingresa el código para registrar la asistencia (un solo registro por dirigente en este evento)";
   const boton = esperandoEvento
     ? "Registrar"
@@ -436,6 +454,23 @@ export default function RegistrarAsistenciaClient() {
                 <p className="mt-1 text-xs text-ink-secondary">
                   Hay {eventosAbiertos.length} eventos abiertos; elige en cuál registrar este QR.
                 </p>
+              </label>
+            ) : null}
+
+            {modoVisible === "material" ? (
+              <label className="label">
+                Cantidad de material
+                <input
+                  className="input"
+                  type="number"
+                  inputMode="numeric"
+                  min={1}
+                  max={100000}
+                  step={1}
+                  value={cantidadMaterial}
+                  onChange={(event) => setCantidadMaterial(event.target.value)}
+                  required
+                />
               </label>
             ) : null}
 
