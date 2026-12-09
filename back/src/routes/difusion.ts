@@ -5,6 +5,10 @@ import { requireAdmin, requireAuth, requireStaff, isStaffRol } from "../lib/auth
 import { canAccessDirigentePanel } from "../lib/user-panel.js";
 import { campanaAceptaRegistros, campanaPermiteEditarRegistros } from "../lib/campana-difusion.js";
 import {
+  escaneoEntregaMaterialVigente,
+  MENSAJE_SIN_ESCANEO_MATERIAL,
+} from "../lib/escanear-material.js";
+import {
   campanaDifusionCreateSchema,
   campanaDifusionUpdateSchema,
   registroDifusionCreateSchema,
@@ -213,7 +217,7 @@ router.get("/dirigentes/:dirigenteId", async (req, res) => {
       return;
     }
 
-    const [registros, campanasActivas] = await Promise.all([
+    const [registros, campanasActivas, escaneo] = await Promise.all([
       prisma.registroDifusion.findMany({
         where: { dirigenteId },
         include: registroInclude,
@@ -223,10 +227,13 @@ router.get("/dirigentes/:dirigenteId", async (req, res) => {
         where: { estado: "ACTIVA" },
         orderBy: { titulo: "asc" },
       }),
+      escaneoEntregaMaterialVigente(dirigenteId),
     ]);
 
     res.json({
       ...serializeDirigenteDifusionPanel(dirigente, registros.length),
+      materialEscaneado: escaneo.escaneado,
+      entregaMaterial: escaneo.evento,
       campanasActivas: campanasActivas.filter(campanaAceptaRegistros).map(serializeCampanaDifusion),
       registros: registros.map(serializeRegistroDifusion),
     });
@@ -278,6 +285,17 @@ router.post("/registros", async (req, res) => {
     }
     if (!dirigente || !dirigente.activo || dirigente.status !== "ACTIVO") {
       res.status(400).json({ error: "Dirigente inactivo" });
+      return;
+    }
+
+    const escaneo = await escaneoEntregaMaterialVigente(dirigenteId);
+    if (!escaneo.escaneado) {
+      const titulo = escaneo.evento?.titulo;
+      res.status(403).json({
+        error: titulo
+          ? `Este dirigente aún no fue escaneado en «${titulo}». Sin ese escaneo no puede registrar acciones de difusión.`
+          : MENSAJE_SIN_ESCANEO_MATERIAL,
+      });
       return;
     }
 

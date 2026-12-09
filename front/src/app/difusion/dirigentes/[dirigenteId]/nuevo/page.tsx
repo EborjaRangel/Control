@@ -32,10 +32,17 @@ export default function NuevoRegistroDifusionPage() {
   }, [user, dirigenteId, puedeRegistrarAqui, router, load]);
 
   if (loading) return <p className="text-ink-secondary">Cargando…</p>;
-  if (!panel || panel.campanasActivas.length === 0) {
+  if (!panel || !panel.materialEscaneado || panel.campanasActivas.length === 0) {
+    const aviso = !panel
+      ? "No se pudo cargar la difusión de este dirigente."
+      : !panel.materialEscaneado
+        ? panel.entregaMaterial
+          ? `Aún no fue escaneado en «${panel.entregaMaterial.titulo}». Sin ese escaneo no puede registrar acciones.`
+          : "No hay una entrega de material abierta. El dirigente debe ser escaneado en esa entrega para registrar acciones."
+        : "No hay campañas activas para registrar acciones.";
     return (
       <div className="space-y-4">
-        <div className="alert-info">No hay campañas activas para registrar acciones.</div>
+        <div className="alert-info">{aviso}</div>
         <Link href={`/difusion/dirigentes/${dirigenteId}`} className="btn-secondary btn-responsive">
           Volver
         </Link>

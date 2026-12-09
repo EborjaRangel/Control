@@ -72,6 +72,27 @@ export async function listarEntregasMaterialAbiertas(): Promise<
   });
 }
 
+export const MENSAJE_SIN_ESCANEO_MATERIAL =
+  "Este dirigente aún no fue escaneado en la entrega de material. Sin ese escaneo no puede registrar acciones de difusión.";
+
+export async function escaneoEntregaMaterialVigente(dirigenteId: string): Promise<{
+  escaneado: boolean;
+  evento: EventoEntregaResumen | null;
+}> {
+  const vigentes = await listarEntregasMaterialVigentes();
+  const evento = vigentes[0] ?? null;
+  if (!evento) return { escaneado: false, evento: null };
+
+  const registro = await prisma.registroEntregaMaterial.findFirst({
+    where: { dirigenteId, eventoId: { in: vigentes.map((item) => item.id) } },
+    select: { eventoId: true },
+  });
+  const eventoEscaneado = registro
+    ? (vigentes.find((item) => item.id === registro.eventoId) ?? evento)
+    : null;
+  return { escaneado: Boolean(registro), evento: eventoEscaneado ?? evento };
+}
+
 export async function listarEntregasMaterialVigentes(): Promise<EventoEntregaResumen[]> {
   const abiertos = await listarEntregasMaterialAbiertas();
   return abiertos

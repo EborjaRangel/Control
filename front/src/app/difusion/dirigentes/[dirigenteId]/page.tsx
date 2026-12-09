@@ -94,7 +94,15 @@ export default function DirigenteDifusionPage() {
 
   const d = panel.dirigente;
   const puedeRegistrar =
-    panel.campanasActivas.length > 0 && d.activo && (isStaff || user?.dirigenteId === dirigenteId);
+    panel.materialEscaneado &&
+    panel.campanasActivas.length > 0 &&
+    d.activo &&
+    (isStaff || user?.dirigenteId === dirigenteId);
+  const avisoSinEscaneo = !panel.materialEscaneado
+    ? panel.entregaMaterial
+      ? `Aún no fue escaneado en «${panel.entregaMaterial.titulo}». Sin ese escaneo no puede registrar acciones de difusión.`
+      : "No hay una entrega de material abierta. El dirigente debe ser escaneado en esa entrega para registrar acciones."
+    : null;
   const campanaSeleccionada = campanasOpciones.find((c) => c.id === campanaId);
 
   return (
@@ -128,6 +136,8 @@ export default function DirigenteDifusionPage() {
           )}
         </div>
       </div>
+
+      {avisoSinEscaneo ? <div className="alert-warning">{avisoSinEscaneo}</div> : null}
 
       {panel.campanasActivas.length === 0 && campanasOpciones.length === 0 ? (
         <p className="panel-soft text-sm text-ink-secondary">

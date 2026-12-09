@@ -38,6 +38,8 @@ export type DirigenteDifusionPanelDTO = {
     activo: boolean;
   };
   totalRegistros: number;
+  materialEscaneado: boolean;
+  entregaMaterial: { id: string; titulo: string } | null;
   campanasActivas: CampanaDifusionDTO[];
   registros: RegistroDifusionDTO[];
 };
