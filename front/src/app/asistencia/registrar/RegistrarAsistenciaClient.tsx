@@ -99,28 +99,70 @@ function textoQrParaEnviar(codigoDesdeQuery: string): string {
   return codigoQrDesdeTextoQr(href) ?? href;
 }
 
-/** Tiempo visible del mensaje tras escanear (éxito, aviso o error) antes de cerrar la pestaña. */
+/** Tiempo visible del mensaje tras escanear (éxito, aviso o error) antes de cerrar la ventana. */
 const MS_VISIBLE_TRAS_ESCANEO = 3000;
 
-function cerrarPestanaTrasLectura(delayMs: number) {
-  window.setTimeout(() => {
+function abiertoDesdeFueraDeAxis(): boolean {
+  const ref = document.referrer;
+  if (!ref) return true;
+  try {
+    return new URL(ref).origin !== window.location.origin;
+  } catch {
+    return true;
+  }
+}
+
+function vaciarYCerrar() {
+  try {
+    document.open();
+    document.write(
+      "<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title></title></head><body><script>try{window.close()}catch(e){}</script></body></html>",
+    );
+    document.close();
+  } catch {
     try {
-      window.history.replaceState(null, "", "about:blank");
-    } catch {
-      /* ignore */
-    }
-    try {
-      window.open("", "_self");
+      document.documentElement.replaceChildren();
       window.close();
     } catch {
       /* ignore */
     }
+  }
+}
+
+function cerrarVentanaEscaneo() {
+  // No usar window.open("") ni about:blank: en el celular cargan el inicio de AXIS
+  // y el navegador pregunta si se abre o se carga otra vez el formulario.
+  const pathAlCerrar = window.location.pathname;
+  try {
+    window.history.replaceState(null, "", `${pathAlCerrar}${window.location.hash}`);
+  } catch {
+    /* ignore */
+  }
+
+  try {
+    window.close();
+  } catch {
+    /* ignore */
+  }
+  if (window.closed) return;
+
+  // El QR de la cámara suele cerrarse al volver. Si el pase se abrió dentro de AXIS, no regresamos al inicio.
+  if (abiertoDesdeFueraDeAxis() && window.history.length > 1) {
     try {
-      if (!window.closed) window.location.replace("about:blank");
+      window.history.back();
     } catch {
-      /* ignore */
+      vaciarYCerrar();
+      return;
     }
-  }, delayMs);
+    window.setTimeout(() => {
+      if (window.closed) return;
+      if (window.location.pathname !== pathAlCerrar) return;
+      vaciarYCerrar();
+    }, 400);
+    return;
+  }
+
+  vaciarYCerrar();
 }
 
 export default function RegistrarAsistenciaClient() {
@@ -150,7 +192,7 @@ export default function RegistrarAsistenciaClient() {
     if (solicitudesCierreTrasMensaje === 0) return;
     if (visual === "formulario" || visual === "cargando") return;
     const timer = window.setTimeout(() => {
-      cerrarPestanaTrasLectura(0);
+      cerrarVentanaEscaneo();
     }, MS_VISIBLE_TRAS_ESCANEO);
     return () => window.clearTimeout(timer);
   }, [solicitudesCierreTrasMensaje, visual]);
