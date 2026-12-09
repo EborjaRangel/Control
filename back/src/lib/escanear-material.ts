@@ -7,6 +7,7 @@ import { registrarAuditoria } from "./audit.js";
 import { usuarioPaseListaPorClave } from "./usuario-pase-lista.js";
 import {
   claveDesdeEscaneo,
+  eventoIdDesdeEscaneo,
   rawCodigoDesdeEscaneo,
 } from "./escanear-asistencia.js";
 import {
@@ -25,7 +26,9 @@ export type EventoEntregaResumen = { id: string; titulo: string };
 
 export type EstadoEntregaMaterial = {
   abierto: boolean;
+  /** Un solo evento vigente; si hay varios, null y usa `eventos`. */
   evento: EventoEntregaResumen | null;
+  eventos: EventoEntregaResumen[];
   mensaje: string | null;
 };
 
@@ -59,22 +62,49 @@ export type ResultadoEscaneoMaterial =
       dirigente?: { id: string; nombreCompleto: string };
     };
 
-export async function estadoEntregaMaterial(): Promise<EstadoEntregaMaterial> {
-  const abierto = await prisma.eventoEntregaMaterial.findFirst({
+export async function listarEntregasMaterialAbiertas(): Promise<
+  Array<EventoEntregaResumen & { fechaInicio: Date; fechaFin: Date }>
+> {
+  return prisma.eventoEntregaMaterial.findMany({
     where: { estado: "ABIERTO" },
     orderBy: [{ abiertoAt: "desc" }, { createdAt: "desc" }],
     select: { id: true, titulo: true, fechaInicio: true, fechaFin: true },
   });
+}
 
-  if (abierto) {
-    if (!vigenciaEntregaMaterialActiva(abierto.fechaInicio, abierto.fechaFin)) {
-      return {
-        abierto: false,
-        evento: { id: abierto.id, titulo: abierto.titulo },
-        mensaje: mensajeFueraVigencia(abierto.titulo),
-      };
-    }
-    return { abierto: true, evento: { id: abierto.id, titulo: abierto.titulo }, mensaje: null };
+export async function listarEntregasMaterialVigentes(): Promise<EventoEntregaResumen[]> {
+  const abiertos = await listarEntregasMaterialAbiertas();
+  return abiertos
+    .filter((evento) => vigenciaEntregaMaterialActiva(evento.fechaInicio, evento.fechaFin))
+    .map(({ id, titulo }) => ({ id, titulo }));
+}
+
+export async function estadoEntregaMaterial(): Promise<EstadoEntregaMaterial> {
+  const abiertos = await listarEntregasMaterialAbiertas();
+  const vigentes = abiertos
+    .filter((evento) => vigenciaEntregaMaterialActiva(evento.fechaInicio, evento.fechaFin))
+    .map(({ id, titulo }) => ({ id, titulo }));
+
+  if (vigentes.length > 0) {
+    return {
+      abierto: true,
+      eventos: vigentes,
+      evento: vigentes.length === 1 ? vigentes[0]! : null,
+      mensaje:
+        vigentes.length > 1
+          ? "Hay varias entregas de material abiertas. El operador debe elegir en cuál escanear."
+          : null,
+    };
+  }
+
+  const fuera = abiertos[0];
+  if (fuera) {
+    return {
+      abierto: false,
+      eventos: [],
+      evento: { id: fuera.id, titulo: fuera.titulo },
+      mensaje: mensajeFueraVigencia(fuera.titulo),
+    };
   }
 
   const cerrado = await prisma.eventoEntregaMaterial.findFirst({
@@ -86,12 +116,13 @@ export async function estadoEntregaMaterial(): Promise<EstadoEntregaMaterial> {
   if (cerrado) {
     return {
       abierto: false,
+      eventos: [],
       evento: cerrado,
       mensaje: `Entrega de material cerrada: ${cerrado.titulo}`,
     };
   }
 
-  return { abierto: false, evento: null, mensaje: MENSAJE_SIN_ENTREGA_ABIERTA };
+  return { abierto: false, evento: null, eventos: [], mensaje: MENSAJE_SIN_ENTREGA_ABIERTA };
 }
 
 export async function procesarEscaneoMaterial(input: {
@@ -321,16 +352,45 @@ export async function manejarEstadoEntregaMaterialHttp(_req: Request, res: Respo
 
 export async function manejarEscaneoMaterialHttp(req: Request, res: Response) {
   try {
-    const estado = await estadoEntregaMaterial();
-    if (!estado.abierto) {
+    const abiertos = await listarEntregasMaterialVigentes();
+    if (abiertos.length === 0) {
+      const estado = await estadoEntregaMaterial();
       res.status(400).json({
         error: estado.mensaje ?? MENSAJE_SIN_ENTREGA_ABIERTA,
         mensaje: estado.mensaje ?? MENSAJE_SIN_ENTREGA_ABIERTA,
         codigo: "ENTREGA_CERRADA",
         evento: estado.evento,
+        eventos: [],
       });
       return;
     }
+
+    const eventoIdBody = eventoIdDesdeEscaneo(req);
+    let eventoId: string;
+    if (eventoIdBody) {
+      if (!abiertos.some((evento) => evento.id === eventoIdBody)) {
+        res.status(400).json({
+          error: "La entrega seleccionada no está abierta",
+          mensaje: "La entrega seleccionada no está abierta",
+          codigo: "ENTREGA_CERRADA",
+          eventos: abiertos,
+        });
+        return;
+      }
+      eventoId = eventoIdBody;
+    } else if (abiertos.length === 1) {
+      eventoId = abiertos[0]!.id;
+    } else {
+      res.status(400).json({
+        error: "Hay varias entregas de material abiertas. Selecciona en cuál quieres registrar el escaneo.",
+        mensaje: "Hay varias entregas de material abiertas. Selecciona en cuál quieres registrar el escaneo.",
+        codigo: "ENTREGA_CERRADA",
+        eventos: abiertos,
+      });
+      return;
+    }
+
+    const eventoRef = abiertos.find((evento) => evento.id === eventoId);
 
     const operador = await usuarioPaseListaPorClave(claveDesdeEscaneo(req));
     if (!operador) {
@@ -338,13 +398,14 @@ export async function manejarEscaneoMaterialHttp(req: Request, res: Response) {
         error: MENSAJE_CLAVE_INCORRECTA,
         mensaje: MENSAJE_CLAVE_INCORRECTA,
         codigo: "CLAVE_INCORRECTA",
-        evento: estado.evento,
+        evento: eventoRef ?? null,
       });
       return;
     }
 
     const resultado = await procesarEscaneoMaterial({
       raw: rawCodigoDesdeEscaneo(req),
+      eventoId,
       registradoPorId: operador.id,
       req,
     });

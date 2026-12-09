@@ -433,10 +433,13 @@ export async function inhabilitarUsuariosPaseLista() {
   });
 }
 
-/** Solo inhabilita operadores de pase si ya no queda ningún evento de asistencia abierto. */
+/** Solo inhabilita operadores de pase si ya no queda asistencia ni entrega de material abierta. */
 export async function inhabilitarUsuariosPaseListaSiSinEventosAbiertos() {
-  const abiertos = await prisma.eventoAsistencia.count({ where: { estado: "ABIERTO" } });
-  if (abiertos === 0) {
+  const [asistencia, material] = await Promise.all([
+    prisma.eventoAsistencia.count({ where: { estado: "ABIERTO" } }),
+    prisma.eventoEntregaMaterial.count({ where: { estado: "ABIERTO" } }),
+  ]);
+  if (asistencia === 0 && material === 0) {
     await inhabilitarUsuariosPaseLista();
   }
 }

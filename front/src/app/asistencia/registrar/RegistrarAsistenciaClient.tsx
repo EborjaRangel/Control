@@ -29,6 +29,13 @@ type CodigoEscaneoMaterial =
 
 type EventoPase = { id?: string; titulo?: string; tipoOperacion?: "PASE_LISTA" | "MOVILIZACION" };
 
+type EventoEscaneo = {
+  id: string;
+  titulo: string;
+  modo: ModoPase;
+  tipoOperacion?: "PASE_LISTA" | "MOVILIZACION";
+};
+
 type RespuestaEscaneo = {
   mensaje?: string;
   error?: string;
@@ -50,6 +57,21 @@ function eventosAsistenciaDesdeEstado(asistencia: EstadoPase): EventoPase[] {
   if (asistencia.eventos?.length) return asistencia.eventos;
   if (asistencia.evento?.id) return [asistencia.evento];
   return [];
+}
+
+function eventosMaterialDesdeEstado(material: EstadoPase): EventoPase[] {
+  if (!material.abierto) return [];
+  if (material.eventos?.length) return material.eventos;
+  if (material.evento?.id) return [material.evento];
+  return [];
+}
+
+function etiquetaEventoEscaneo(ev: EventoEscaneo): string {
+  if (ev.modo === "material") return `${ev.titulo} · Entrega de material`;
+  if (ev.tipoOperacion === "MOVILIZACION") return ev.titulo;
+  return `${ev.titulo} · ${
+    ev.tipoOperacion ? TIPO_OPERACION_EVENTO_LABEL[ev.tipoOperacion] : "Asistencia"
+  }`;
 }
 
 type Visual = "cargando" | "formulario" | "ok" | "aviso" | "error" | "cerrado";
@@ -114,7 +136,7 @@ export default function RegistrarAsistenciaClient() {
   const [tipoOperacionEvento, setTipoOperacionEvento] = useState<"PASE_LISTA" | "MOVILIZACION" | null>(
     null,
   );
-  const [eventosAbiertos, setEventosAbiertos] = useState<EventoPase[]>([]);
+  const [eventosAbiertos, setEventosAbiertos] = useState<EventoEscaneo[]>([]);
   const [eventoIdSeleccionado, setEventoIdSeleccionado] = useState("");
   const [solicitudesCierreTrasMensaje, setSolicitudesCierreTrasMensaje] = useState(0);
 
@@ -136,9 +158,10 @@ export default function RegistrarAsistenciaClient() {
     [eventosAbiertos, eventoIdSeleccionado],
   );
 
-  function aplicarEventoSeleccionado(ev: EventoPase | null) {
+  function aplicarEventoSeleccionado(ev: EventoEscaneo | null) {
     setEventoTitulo(ev?.titulo?.trim() || null);
-    setTipoOperacionEvento(ev?.tipoOperacion ?? null);
+    setTipoOperacionEvento(ev?.modo === "asistencia" ? (ev.tipoOperacion ?? null) : null);
+    if (ev) setModo(ev.modo);
   }
 
   useEffect(() => {
@@ -146,36 +169,44 @@ export default function RegistrarAsistenciaClient() {
 
     void (async () => {
       try {
-        const asistenciaRes = await fetch(publicApiUrl("asistencia/pase-estado"), {
-          cache: "no-store",
-        });
+        const [asistenciaRes, materialRes] = await Promise.all([
+          fetch(publicApiUrl("asistencia/pase-estado"), { cache: "no-store" }),
+          fetch(publicApiUrl("material/entrega-estado"), { cache: "no-store" }),
+        ]);
         const asistencia = (await asistenciaRes.json()) as EstadoPase;
-        if (cancelled) return;
-
-        if (asistencia.abierto) {
-          setModo("asistencia");
-          const lista = eventosAsistenciaDesdeEstado(asistencia);
-          setEventosAbiertos(lista);
-          const idInicial = lista.length === 1 ? (lista[0]?.id ?? "") : "";
-          setEventoIdSeleccionado(idInicial);
-          aplicarEventoSeleccionado(lista.length === 1 ? (lista[0] ?? null) : null);
-          setVisual("formulario");
-          return;
-        }
-
-        const materialRes = await fetch(publicApiUrl("material/entrega-estado"), { cache: "no-store" });
         const material = (await materialRes.json()) as EstadoPase;
         if (cancelled) return;
 
-        if (material.abierto) {
-          setModo("material");
-          setEventoTitulo(material.evento?.titulo?.trim() || null);
-          setTipoOperacionEvento(null);
+        const lista: EventoEscaneo[] = [
+          ...eventosAsistenciaDesdeEstado(asistencia)
+            .filter((evento) => evento.id)
+            .map((evento) => ({
+              id: evento.id!,
+              titulo: evento.titulo?.trim() || "Evento",
+              modo: "asistencia" as const,
+              tipoOperacion: evento.tipoOperacion,
+            })),
+          ...eventosMaterialDesdeEstado(material)
+            .filter((evento) => evento.id)
+            .map((evento) => ({
+              id: evento.id!,
+              titulo: evento.titulo?.trim() || "Entrega de material",
+              modo: "material" as const,
+            })),
+        ];
+
+        if (lista.length > 0) {
+          setEventosAbiertos(lista);
+          const unico = lista.length === 1 ? lista[0]! : null;
+          setEventoIdSeleccionado(unico?.id ?? "");
+          aplicarEventoSeleccionado(unico);
+          if (!unico) setModo(lista.every((evento) => evento.modo === "material") ? "material" : "asistencia");
           setVisual("formulario");
           return;
         }
 
         setModo("asistencia");
+        setEventosAbiertos([]);
         setVisual("cerrado");
         setMensaje(
           asistencia.mensaje ?? material.mensaje ?? "No hay pase de lista ni entrega de material abierta",
@@ -199,8 +230,19 @@ export default function RegistrarAsistenciaClient() {
     setMensaje(null);
     setDetalle(null);
 
+    if (eventosAbiertos.length > 1 && !eventoIdSeleccionado) {
+      setEnviando(false);
+      setMensaje("Selecciona el evento en el que quieres registrar este escaneo.");
+      setVisual("formulario");
+      return;
+    }
+
+    const eventoElegido =
+      eventosAbiertos.find((evento) => evento.id === eventoIdSeleccionado) ??
+      (eventosAbiertos.length === 1 ? eventosAbiertos[0] : null);
+    const modoEnvio = eventoElegido?.modo ?? modo;
     const endpoint =
-      modo === "material" ? publicApiUrl("material/escanear") : publicApiUrl("asistencia/escanear");
+      modoEnvio === "material" ? publicApiUrl("material/escanear") : publicApiUrl("asistencia/escanear");
 
     const rawQr = textoQrParaEnviar(codigoQr);
     if (!rawQr.trim()) {
@@ -210,15 +252,8 @@ export default function RegistrarAsistenciaClient() {
       return;
     }
 
-    if (modo === "asistencia" && eventosAbiertos.length > 1 && !eventoIdSeleccionado) {
-      setEnviando(false);
-      setMensaje("Selecciona el evento en el que quieres registrar este escaneo.");
-      setVisual("formulario");
-      return;
-    }
-
     let cantidadNum: number | undefined;
-    if (modo === "asistencia" && tipoOperacionEvento === "MOVILIZACION") {
+    if (modoEnvio === "asistencia" && tipoOperacionEvento === "MOVILIZACION") {
       const n = Number.parseInt(cantidadMovilizacion.trim(), 10);
       if (!Number.isFinite(n) || n < 1) {
         setEnviando(false);
@@ -236,9 +271,7 @@ export default function RegistrarAsistenciaClient() {
         body: JSON.stringify({
           raw: rawQr,
           clave: clave.trim(),
-          ...(modo === "asistencia" && eventoIdSeleccionado
-            ? { eventoId: eventoIdSeleccionado }
-            : {}),
+          ...(eventoElegido ? { eventoId: eventoElegido.id } : {}),
           ...(cantidadNum != null ? { cantidad: cantidadNum } : {}),
         }),
       });
@@ -246,7 +279,7 @@ export default function RegistrarAsistenciaClient() {
       const nombreDir = data.dirigente?.nombreCompleto?.trim();
       const cantidadEsteEscaneo = data.cantidad;
       const exitoAsistencia =
-        modo === "asistencia" &&
+        modoEnvio === "asistencia" &&
         res.ok &&
         (data.codigo === "ASISTENCIA_TOMADA" || data.codigo === "MOVILIZACION_REGISTRADA");
 
@@ -269,7 +302,7 @@ export default function RegistrarAsistenciaClient() {
             ? "El QR es inválido"
             : "No se pudo registrar la asistencia.");
         setMensaje(texto);
-        if (modo === "material" && data.codigo === "NO_CONVOCADO" && data.dirigente?.id) {
+        if (modoEnvio === "material" && data.codigo === "NO_CONVOCADO" && data.dirigente?.id) {
           setDetalle(
             `${data.dirigente.nombreCompleto ?? "Dirigente"} — ID para convocar en Material: ${data.dirigente.numeroFicha ?? data.dirigente.id}`,
           );
@@ -300,7 +333,7 @@ export default function RegistrarAsistenciaClient() {
         solicitarCierreTrasMensaje();
         return;
       }
-      const siguiente = visualDeCodigo(modo, data.codigo, res.ok);
+      const siguiente = visualDeCodigo(modoEnvio, data.codigo, res.ok);
       setVisual(siguiente);
       if (siguiente !== "formulario") {
         solicitarCierreTrasMensaje();
@@ -322,13 +355,26 @@ export default function RegistrarAsistenciaClient() {
         ? "alert-warning"
         : "alert-error";
 
-  const esMovilizacion = modo === "asistencia" && tipoOperacionEvento === "MOVILIZACION";
-  const titulo = modo === "material" ? "Entrega de material" : "Pase de lista";
-  const instruccion =
-    modo === "material"
+  const modoVisible = eventoSeleccionado?.modo ?? modo;
+  const esperandoEvento = eventosAbiertos.length > 1 && !eventoSeleccionado;
+  const esMovilizacion = modoVisible === "asistencia" && tipoOperacionEvento === "MOVILIZACION";
+  const titulo = esperandoEvento
+    ? "Registrar escaneo"
+    : modoVisible === "material"
+      ? "Entrega de material"
+      : "Pase de lista";
+  const instruccion = esperandoEvento
+    ? "Elige el evento abierto e ingresa el código"
+    : modoVisible === "material"
       ? "Ingresa el código para registrar la entrega de material"
       : "Ingresa el código para registrar la asistencia (un solo registro por dirigente en este evento)";
-  const boton = modo === "material" ? "Registrar entrega" : esMovilizacion ? "Registrar" : "Pasar lista";
+  const boton = esperandoEvento
+    ? "Registrar"
+    : modoVisible === "material"
+      ? "Registrar entrega"
+      : esMovilizacion
+        ? "Registrar"
+        : "Pasar lista";
 
   return (
     <div className="mx-auto flex w-full max-w-md flex-col justify-center py-6 sm:py-12">
@@ -365,7 +411,7 @@ export default function RegistrarAsistenciaClient() {
           <form className="space-y-4" onSubmit={(event) => void enviar(event)}>
             {mensaje ? <div className="alert-error text-center font-semibold">{mensaje}</div> : null}
 
-            {modo === "asistencia" && eventosAbiertos.length > 1 ? (
+            {eventosAbiertos.length > 1 ? (
               <label className="label block">
                 Evento
                 <select
@@ -382,14 +428,8 @@ export default function RegistrarAsistenciaClient() {
                 >
                   <option value="">Selecciona el evento</option>
                   {eventosAbiertos.map((ev) => (
-                    <option key={ev.id} value={ev.id!}>
-                      {ev.tipoOperacion === "MOVILIZACION"
-                        ? ev.titulo
-                        : `${ev.titulo} · ${
-                            ev.tipoOperacion
-                              ? TIPO_OPERACION_EVENTO_LABEL[ev.tipoOperacion]
-                              : "Asistencia"
-                          }`}
+                    <option key={`${ev.modo}-${ev.id}`} value={ev.id}>
+                      {etiquetaEventoEscaneo(ev)}
                     </option>
                   ))}
                 </select>

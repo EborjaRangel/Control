@@ -8,7 +8,7 @@ import {
 } from "../lib/escanear-material.js";
 import { compararDirigentePorApellidosNombre, nombreCompleto } from "../lib/dirigentes.js";
 import { requireAsistenciaOrStaff, requireAuth, requireStaff } from "../lib/auth.js";
-import { inhabilitarUsuariosPaseLista } from "../lib/escanear-asistencia.js";
+import { inhabilitarUsuariosPaseListaSiSinEventosAbiertos } from "../lib/escanear-asistencia.js";
 import {
   etiquetaDistritoLocal,
   mensajeFueraVigencia,
@@ -334,7 +334,7 @@ router.post("/eventos/:id/cerrar", requireStaff, async (req, res) => {
       include: { _count: { select: { participantes: true, entregas: true } } },
     });
 
-    await inhabilitarUsuariosPaseLista();
+    await inhabilitarUsuariosPaseListaSiSinEventosAbiertos();
 
     res.json(serializeEventoEntregaMaterial(updated));
   } catch (error) {
