@@ -224,10 +224,6 @@ export default function EntregaMaterialDetalleClient() {
             <h1 className="page-title break-words">{evento.titulo}</h1>
             <span className={badgeEstadoEntrega(evento.estado)}>{ESTADO_ENTREGA_LABEL[evento.estado]}</span>
           </div>
-          <p className="mt-3 text-pin" style={{ fontSize: "2.75rem", fontWeight: 800, lineHeight: 1.1 }}>
-            {materialEntregado.toLocaleString("es-MX")}
-          </p>
-          <p className="text-sm font-semibold text-ink">Total de material entregado</p>
           <p className="page-subtitle">
             Vigencia: {formatFechaMaterial(evento.fechaInicio)} — {formatFechaMaterial(evento.fechaFin)}
           </p>
@@ -249,11 +245,7 @@ export default function EntregaMaterialDetalleClient() {
         </div>
       </div>
 
-      <section className="card space-y-4">
-        <div className="border-b border-line pb-4 text-center">
-          <p className="text-4xl font-bold text-pin">{materialEntregado.toLocaleString("es-MX")}</p>
-          <p className="text-sm font-semibold text-ink">Total de material entregado</p>
-        </div>
+      <section className="card">
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="text-center">
             <p className="text-2xl font-bold text-pin">{lista.length}</p>
@@ -327,6 +319,13 @@ export default function EntregaMaterialDetalleClient() {
           >
             Recientes ({registros.length})
           </button>
+        </div>
+
+        <div className="card text-center">
+          <p className="text-ink" style={{ fontSize: "2.75rem", fontWeight: 800, lineHeight: 1.1 }}>
+            {materialEntregado.toLocaleString("es-MX")}
+          </p>
+          <p className="text-sm font-semibold text-ink">Total de material entregado</p>
         </div>
 
         {pestana === "lista" ? (
