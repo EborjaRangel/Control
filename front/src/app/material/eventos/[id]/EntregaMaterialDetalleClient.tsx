@@ -242,25 +242,26 @@ export default function EntregaMaterialDetalleClient() {
         </div>
       </div>
 
-      <div className="card text-center">
-        <p className="text-3xl font-bold text-pin">{materialEntregado.toLocaleString("es-MX")}</p>
-        <p className="text-sm text-ink-secondary">Total de material entregado</p>
-      </div>
-
-      <div className="grid gap-4 sm:grid-cols-3">
-        <div className="card text-center">
-          <p className="text-2xl font-bold text-pin">{lista.length}</p>
-          <p className="text-xs text-ink-secondary">Convocados</p>
+      <section className="card space-y-4">
+        <div className="border-b border-line pb-4 text-center">
+          <p className="text-4xl font-bold text-pin">{materialEntregado.toLocaleString("es-MX")}</p>
+          <p className="text-sm font-semibold text-ink">Total de material entregado</p>
         </div>
-        <div className="card text-center">
-          <p className="text-2xl font-bold text-success-text">{entregados}</p>
-          <p className="text-xs text-ink-secondary">Ya recogieron</p>
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div className="text-center">
+            <p className="text-2xl font-bold text-pin">{lista.length}</p>
+            <p className="text-xs text-ink-secondary">Convocados</p>
+          </div>
+          <div className="text-center">
+            <p className="text-2xl font-bold text-success-text">{entregados}</p>
+            <p className="text-xs text-ink-secondary">Ya recogieron</p>
+          </div>
+          <div className="text-center">
+            <p className="text-2xl font-bold text-ink">{pendientes}</p>
+            <p className="text-xs text-ink-secondary">Pendientes</p>
+          </div>
         </div>
-        <div className="card text-center">
-          <p className="text-2xl font-bold text-ink">{pendientes}</p>
-          <p className="text-xs text-ink-secondary">Pendientes</p>
-        </div>
-      </div>
+      </section>
 
       {evento.estado === "ABIERTO" ? (
         <div className="panel-pin text-sm text-pin-dark">
