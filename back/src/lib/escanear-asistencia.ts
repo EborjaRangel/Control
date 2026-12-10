@@ -29,6 +29,7 @@ export type EventoPaseResumen = {
   id: string;
   titulo: string;
   tipoOperacion: "PASE_LISTA" | "MOVILIZACION";
+  lugar?: string | null;
 };
 
 export type EstadoPaseLista = {
@@ -382,15 +383,21 @@ function mapEventoPaseResumen(e: {
   id: string;
   titulo: string;
   tipoOperacion: "PASE_LISTA" | "MOVILIZACION";
+  lugar?: string | null;
 }): EventoPaseResumen {
-  return { id: e.id, titulo: e.titulo, tipoOperacion: e.tipoOperacion };
+  return {
+    id: e.id,
+    titulo: e.titulo,
+    tipoOperacion: e.tipoOperacion,
+    lugar: e.lugar?.trim() || null,
+  };
 }
 
 export async function listarEventosAsistenciaAbiertos(): Promise<EventoPaseResumen[]> {
   const rows = await prisma.eventoAsistencia.findMany({
     where: { estado: "ABIERTO" },
     orderBy: [{ abiertoAt: "desc" }, { createdAt: "desc" }],
-    select: { id: true, titulo: true, tipoOperacion: true },
+    select: { id: true, titulo: true, tipoOperacion: true, lugar: true },
   });
   return rows.map(mapEventoPaseResumen);
 }
@@ -412,7 +419,7 @@ export async function estadoPaseLista(): Promise<EstadoPaseLista> {
   const cerrado = await prisma.eventoAsistencia.findFirst({
     where: { estado: "CERRADO" },
     orderBy: [{ cerradoAt: "desc" }, { createdAt: "desc" }],
-    select: { id: true, titulo: true, tipoOperacion: true },
+    select: { id: true, titulo: true, tipoOperacion: true, lugar: true },
   });
   if (cerrado) {
     return {

@@ -28,13 +28,19 @@ type CodigoEscaneoMaterial =
   | "CANTIDAD_INVALIDA"
   | "NO_CONVOCADO";
 
-type EventoPase = { id?: string; titulo?: string; tipoOperacion?: "PASE_LISTA" | "MOVILIZACION" };
+type EventoPase = {
+  id?: string;
+  titulo?: string;
+  tipoOperacion?: "PASE_LISTA" | "MOVILIZACION";
+  lugar?: string | null;
+};
 
 type EventoEscaneo = {
   id: string;
   titulo: string;
   modo: ModoPase;
   tipoOperacion?: "PASE_LISTA" | "MOVILIZACION";
+  lugar?: string | null;
 };
 
 type RespuestaEscaneo = {
@@ -230,6 +236,7 @@ export default function RegistrarAsistenciaClient() {
               titulo: evento.titulo?.trim() || "Evento",
               modo: "asistencia" as const,
               tipoOperacion: evento.tipoOperacion,
+              lugar: evento.lugar?.trim() || null,
             })),
           ...eventosMaterialDesdeEstado(material)
             .filter((evento) => evento.id)
@@ -417,6 +424,8 @@ export default function RegistrarAsistenciaClient() {
         : "alert-error";
 
   const modoVisible = eventoSeleccionado?.modo ?? modo;
+  const lugarEvento =
+    modoVisible === "asistencia" ? eventoSeleccionado?.lugar?.trim() || null : null;
   const esperandoEvento = eventosAbiertos.length > 1 && !eventoSeleccionado;
   const esMovilizacion = modoVisible === "asistencia" && tipoOperacionEvento === "MOVILIZACION";
   const titulo = esperandoEvento
@@ -442,23 +451,19 @@ export default function RegistrarAsistenciaClient() {
       <div className="card space-y-6 p-5 sm:p-8">
         <div className="space-y-3 text-center">
           <AxisLogo size={160} badge mode="idle" accent="green" className="mx-auto" />
-          {esMovilizacion ? (
-            <>
-              <h1 className="page-title">{eventoTitulo ?? "Evento"}</h1>
-              <p className="text-lg font-bold tracking-wide text-pin">ESTADIO BANORTE</p>
-              <p className="text-base font-semibold leading-snug text-pin">
-                Domingo 15 de noviembre de 2026 · 11:00 a. m.
-              </p>
-            </>
+          {modoVisible === "material" ? (
+            <h1 className="page-title">Entrega de material</h1>
           ) : (
             <>
-              <h1 className="page-title">{titulo}</h1>
-              {eventoTitulo ? <p className="text-base font-semibold text-ink">{eventoTitulo}</p> : null}
-              {visual === "formulario" ? (
-                <p className="text-sm text-ink-secondary">{instruccion}</p>
+              <h1 className="page-title">{eventoTitulo ?? titulo}</h1>
+              {lugarEvento ? (
+                <p className="text-lg font-bold tracking-wide text-pin">{lugarEvento}</p>
               ) : null}
             </>
           )}
+          {visual === "formulario" ? (
+            <p className="text-sm text-ink-secondary">{instruccion}</p>
+          ) : null}
         </div>
 
         {visual === "cargando" ? (
