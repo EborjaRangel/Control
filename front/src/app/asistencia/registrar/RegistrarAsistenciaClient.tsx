@@ -55,6 +55,7 @@ type EstadoPase = {
 };
 
 function eventosAsistenciaDesdeEstado(asistencia: EstadoPase): EventoPase[] {
+  if (!asistencia.abierto) return [];
   if (asistencia.eventos?.length) return asistencia.eventos;
   if (asistencia.evento?.id) return [asistencia.evento];
   return [];
