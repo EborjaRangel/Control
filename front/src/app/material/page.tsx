@@ -81,6 +81,9 @@ export default function MaterialAdminPage() {
                     Vigencia: {formatFechaMaterial(e.fechaInicio)} — {formatFechaMaterial(e.fechaFin)}
                     {!e.vigente && e.estado !== "CERRADO" ? " · Fuera de vigencia" : ""}
                   </p>
+                  <p className="mt-1 text-sm font-semibold text-pin">
+                    {(e.totalMaterialEntregado ?? 0).toLocaleString("es-MX")} de material entregado
+                  </p>
                   <p className="mt-1 text-xs text-ink-secondary">
                     {e.totalParticipantes ?? 0} convocados · {e.totalEntregas ?? 0} entregas confirmadas
                   </p>

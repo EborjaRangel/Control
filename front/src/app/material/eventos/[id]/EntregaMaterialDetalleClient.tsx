@@ -208,7 +208,10 @@ export default function EntregaMaterialDetalleClient() {
   const { evento, lista, resumenDistritos, registros } = data;
   const entregados = lista.filter((d) => d.entregado).length;
   const pendientes = lista.length - entregados;
-  const materialEntregado = totalMaterialCapturado(lista);
+  const materialEntregado =
+    typeof data.totalMaterialEntregado === "number" && Number.isFinite(data.totalMaterialEntregado)
+      ? data.totalMaterialEntregado
+      : totalMaterialCapturado(lista);
   const distritoActivo: ResumenDistritoEntrega | undefined = resumenDistritos.find(
     (r) => r.distrito === distritoSel,
   );
@@ -221,6 +224,10 @@ export default function EntregaMaterialDetalleClient() {
             <h1 className="page-title break-words">{evento.titulo}</h1>
             <span className={badgeEstadoEntrega(evento.estado)}>{ESTADO_ENTREGA_LABEL[evento.estado]}</span>
           </div>
+          <p className="mt-3 text-pin" style={{ fontSize: "2.75rem", fontWeight: 800, lineHeight: 1.1 }}>
+            {materialEntregado.toLocaleString("es-MX")}
+          </p>
+          <p className="text-sm font-semibold text-ink">Total de material entregado</p>
           <p className="page-subtitle">
             Vigencia: {formatFechaMaterial(evento.fechaInicio)} — {formatFechaMaterial(evento.fechaFin)}
           </p>

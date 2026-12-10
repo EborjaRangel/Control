@@ -41,6 +41,15 @@ export function serializeEventoEntregaMaterial(e: EventoRow) {
   };
 }
 
+/** Suma la cantidad capturada al escanear, una vez por dirigente. No usa la cantidad inicial del paquete. */
+export function totalMaterialCapturado(entregas: { lineas?: { cantidad: number }[] }[]) {
+  return entregas.reduce((suma, entrega) => {
+    const cantidad = entrega.lineas?.[0]?.cantidad;
+    if (typeof cantidad !== "number" || !Number.isFinite(cantidad)) return suma;
+    return suma + cantidad;
+  }, 0);
+}
+
 export function serializeLineaMaterial(l: Pick<AsignacionMaterialEntrega, "descripcion" | "fotoUrl" | "cantidad">) {
   return {
     descripcion: l.descripcion,

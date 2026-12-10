@@ -14,7 +14,11 @@ import {
   mensajeFueraVigencia,
   vigenciaEntregaMaterialActiva,
 } from "../lib/material-entrega.js";
-import { serializeEventoEntregaMaterial, serializeRegistroEntregaMaterial } from "../lib/serialize-material.js";
+import {
+  serializeEventoEntregaMaterial,
+  serializeRegistroEntregaMaterial,
+  totalMaterialCapturado,
+} from "../lib/serialize-material.js";
 import { eventoEntregaMaterialCreateSchema } from "../lib/validation-material.js";
 import { registrarAuditoria } from "../lib/audit.js";
 import { convocarDirigentesAEventoMaterial } from "../lib/material-convocar.js";
@@ -55,7 +59,27 @@ router.get("/eventos", requireStaff, async (req, res) => {
       orderBy: [{ fechaInicio: "desc" }, { createdAt: "desc" }],
     });
 
-    res.json(eventos.map(serializeEventoEntregaMaterial));
+    const registros = eventos.length
+      ? await prisma.registroEntregaMaterial.findMany({
+          where: { eventoId: { in: eventos.map((evento) => evento.id) } },
+          select: {
+            eventoId: true,
+            lineas: { select: { cantidad: true }, orderBy: { id: "asc" }, take: 1 },
+          },
+        })
+      : [];
+    const totalPorEvento = new Map<string, number>();
+    for (const registro of registros) {
+      const cantidad = registro.lineas[0]?.cantidad ?? 0;
+      totalPorEvento.set(registro.eventoId, (totalPorEvento.get(registro.eventoId) ?? 0) + cantidad);
+    }
+
+    res.json(
+      eventos.map((evento) => ({
+        ...serializeEventoEntregaMaterial(evento),
+        totalMaterialEntregado: totalPorEvento.get(evento.id) ?? 0,
+      })),
+    );
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: "Error al listar entregas" });
@@ -274,6 +298,7 @@ router.get("/eventos/:id/pase", requireAsistenciaOrStaff, async (req, res) => {
 
     res.json({
       evento: serializeEventoEntregaMaterial(evento),
+      totalMaterialEntregado: totalMaterialCapturado(entregas),
       lista,
       resumenDistritos,
       registros: entregas.map((e) =>

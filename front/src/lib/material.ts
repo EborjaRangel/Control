@@ -12,6 +12,8 @@ export type EventoEntregaMaterialDTO = {
   cerradoAt: string | null;
   totalParticipantes?: number;
   totalEntregas?: number;
+  /** Suma de la cantidad capturada al escanear. No incluye la cantidad inicial del paquete. */
+  totalMaterialEntregado?: number;
   createdAt: string;
   updatedAt: string;
 };
@@ -66,6 +68,7 @@ export type ResumenDistritoEntrega = {
 
 export type PaseEntregaMaterialResponse = {
   evento: EventoEntregaMaterialDTO;
+  totalMaterialEntregado?: number;
   lista: PaseEntregaMaterialItem[];
   resumenDistritos: ResumenDistritoEntrega[];
   registros: RegistroEntregaMaterialDTO[];
