@@ -13,11 +13,22 @@ import {
   badgeEstadoEntrega,
   formatFechaHoraMaterial,
   formatFechaMaterial,
+  type PaseEntregaMaterialItem,
   type PaseEntregaMaterialResponse,
   type ResumenDistritoEntrega,
 } from "@/lib/material";
 import { LIVE_PANEL_POLL_MS } from "@/lib/live-polling";
 import { codigoQrDesdeTextoQr } from "@/lib/qr";
+
+/** Suma la cantidad capturada al escanear. No usa la cantidad inicial del paquete. */
+function totalMaterialCapturado(lista: PaseEntregaMaterialItem[]): number {
+  return lista.reduce((suma, dirigente) => {
+    if (!dirigente.entregado) return suma;
+    const capturado = dirigente.materialesEntregados?.[0]?.cantidad;
+    if (capturado == null || !Number.isFinite(capturado)) return suma;
+    return suma + capturado;
+  }, 0);
+}
 
 export default function EntregaMaterialDetalleClient() {
   const { id } = useParams<{ id: string }>();
@@ -197,6 +208,7 @@ export default function EntregaMaterialDetalleClient() {
   const { evento, lista, resumenDistritos, registros } = data;
   const entregados = lista.filter((d) => d.entregado).length;
   const pendientes = lista.length - entregados;
+  const materialEntregado = totalMaterialCapturado(lista);
   const distritoActivo: ResumenDistritoEntrega | undefined = resumenDistritos.find(
     (r) => r.distrito === distritoSel,
   );
@@ -228,6 +240,11 @@ export default function EntregaMaterialDetalleClient() {
             Volver
           </Link>
         </div>
+      </div>
+
+      <div className="card text-center">
+        <p className="text-3xl font-bold text-pin">{materialEntregado.toLocaleString("es-MX")}</p>
+        <p className="text-sm text-ink-secondary">Total de material entregado</p>
       </div>
 
       <div className="grid gap-4 sm:grid-cols-3">
