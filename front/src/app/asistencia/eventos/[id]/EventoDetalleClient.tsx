@@ -40,7 +40,7 @@ export default function EventoDetalleClient() {
   const [mensaje, setMensaje] = useState<string | null>(null);
   const [mensajeOk, setMensajeOk] = useState(false);
   const [accionando, setAccionando] = useState(false);
-  const [modalCodigoDev, setModalCodigoDev] = useState<"cerrar" | "vaciar" | null>(null);
+  const [modalCodigoDev, setModalCodigoDev] = useState<"cerrar" | "vaciar" | "reabrir" | null>(null);
   const [codigoDevError, setCodigoDevError] = useState<string | null>(null);
   const [pestana, setPestana] = useState<"pase" | "recientes">("pase");
   const registrosPreviosRef = useRef(0);
@@ -138,6 +138,35 @@ export default function EventoDetalleClient() {
       if (!res.ok) throw new Error(body.error ?? "No se pudo cerrar");
       setModalCodigoDev(null);
       setMensaje("Evento cerrado.");
+      setMensajeOk(true);
+      await load({ silent: true });
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : "Error";
+      setCodigoDevError(msg);
+      setMensaje(msg);
+      setMensajeOk(false);
+    } finally {
+      setAccionando(false);
+    }
+  }
+
+  async function confirmarReabrirPase(codigoCierre: string) {
+    setAccionando(true);
+    setMensaje(null);
+    setMensajeOk(false);
+    setCodigoDevError(null);
+    try {
+      const res = await apiFetch(`/api/asistencia/eventos/${id}/reabrir`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ codigoCierre }),
+      });
+      const body = (await res.json()) as { error?: string };
+      if (!res.ok) throw new Error(body.error ?? "No se pudo reabrir");
+      setModalCodigoDev(null);
+      setMensaje(
+        "Evento reabierto. Los registros anteriores se conservan y se pueden seguir sumando escaneos.",
+      );
       setMensajeOk(true);
       await load({ silent: true });
     } catch (err) {
@@ -286,6 +315,19 @@ export default function EventoDetalleClient() {
                 Cerrar evento
               </button>
             </>
+          ) : null}
+          {isStaff && evento.estado === "CERRADO" ? (
+            <button
+              type="button"
+              className="btn-primary btn-responsive"
+              disabled={accionando}
+              onClick={() => {
+                setCodigoDevError(null);
+                setModalCodigoDev("reabrir");
+              }}
+            >
+              Reabrir evento
+            </button>
           ) : null}
           {isStaff ? (
             <button
@@ -713,7 +755,7 @@ export default function EventoDetalleClient() {
 
       <CerrarEventoAsistenciaModal
         open={modalCodigoDev != null}
-        variant={modalCodigoDev === "vaciar" ? "vaciar" : "cerrar"}
+        variant={modalCodigoDev === "vaciar" ? "vaciar" : modalCodigoDev === "reabrir" ? "reabrir" : "cerrar"}
         tituloEvento={evento.titulo}
         busy={accionando}
         error={codigoDevError}
@@ -725,7 +767,9 @@ export default function EventoDetalleClient() {
         onConfirm={(codigo) =>
           void (modalCodigoDev === "vaciar"
             ? confirmarVaciarRegistros(codigo)
-            : confirmarCerrarPase(codigo))
+            : modalCodigoDev === "reabrir"
+              ? confirmarReabrirPase(codigo)
+              : confirmarCerrarPase(codigo))
         }
       />
     </div>

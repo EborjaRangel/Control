@@ -433,6 +433,14 @@ export async function inhabilitarUsuariosPaseLista() {
   });
 }
 
+/** Vuelve a dejar activos a los operadores de pase para que puedan seguir escaneando. */
+export async function habilitarUsuariosPaseLista() {
+  await prisma.usuario.updateMany({
+    where: { rol: "PASE_LISTA", activo: false },
+    data: { activo: true },
+  });
+}
+
 /** Solo inhabilita operadores de pase si ya no queda asistencia ni entrega de material abierta. */
 export async function inhabilitarUsuariosPaseListaSiSinEventosAbiertos() {
   const [asistencia, material] = await Promise.all([

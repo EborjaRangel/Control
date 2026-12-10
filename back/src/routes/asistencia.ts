@@ -14,6 +14,7 @@ import { compararDirigentePorApellidosNombre, nombreCompleto } from "../lib/diri
 import {
   cantidadMovilizacionDesdeCuerpo,
   cuerpoRespuestaEscaneo,
+  habilitarUsuariosPaseLista,
   inhabilitarUsuariosPaseListaSiSinEventosAbiertos,
   procesarEscaneoAsistencia,
   rawCodigoDesdeEscaneo,
@@ -478,6 +479,57 @@ router.post("/eventos/:id/cerrar", requireStaff, async (req, res) => {
   } catch (error) {
     console.error(error);
     res.status(500).json({ error: "Error al cerrar pase de lista" });
+  }
+});
+
+router.post("/eventos/:id/reabrir", requireStaff, async (req, res) => {
+  try {
+    const id = paramId(req.params.id);
+    const codigoCierre =
+      typeof req.body?.codigoCierre === "string" ? req.body.codigoCierre : "";
+    if (!validarCodigoCierreEventoAsistencia(codigoCierre)) {
+      res.status(403).json({
+        error:
+          "Solo el developer puede autorizar esta acción con el código. Código incorrecto o no configurado en el servidor.",
+      });
+      return;
+    }
+
+    const evento = await obtenerEvento(id);
+    if (!evento) {
+      res.status(404).json({ error: "Evento no encontrado" });
+      return;
+    }
+    if (evento.estado !== "CERRADO") {
+      res.status(400).json({ error: "Solo se puede reabrir un evento cerrado" });
+      return;
+    }
+
+    const updated = await prisma.eventoAsistencia.update({
+      where: { id },
+      data: { estado: "ABIERTO", abiertoAt: new Date(), cerradoAt: null },
+      include: {
+        unidadTerritorial: true,
+        _count: { select: { asistencias: true } },
+      },
+    });
+
+    await habilitarUsuariosPaseLista();
+
+    await registrarAuditoria(req, {
+      accion: "STATE_CHANGE",
+      entidad: "EventoAsistencia",
+      entidadId: id,
+      entidadLabel: evento.titulo,
+      antes: snapshotEventoAsistencia(evento),
+      despues: snapshotEventoAsistencia(updated),
+      metadata: { accion: "reabrir_pase", registrosConservados: updated._count.asistencias },
+    });
+
+    res.json(await enriquecerEvento(updated));
+  } catch (error) {
+    console.error(error);
+    res.status(500).json({ error: "Error al reabrir el evento" });
   }
 });
 

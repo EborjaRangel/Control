@@ -36,7 +36,11 @@ export default function AsistenciaPage() {
   const [error, setError] = useState<string | null>(null);
   const [accionandoId, setAccionandoId] = useState<string | null>(null);
   const [mensaje, setMensaje] = useState<string | null>(null);
-  const [cerrarModal, setCerrarModal] = useState<{ id: string; titulo: string } | null>(null);
+  const [cerrarModal, setCerrarModal] = useState<{
+    id: string;
+    titulo: string;
+    variant: "cerrar" | "reabrir";
+  } | null>(null);
   const [cerrarError, setCerrarError] = useState<string | null>(null);
 
   const load = useCallback(async (opts?: { silent?: boolean }) => {
@@ -93,25 +97,35 @@ export default function AsistenciaPage() {
 
   function solicitarCerrarPase(ev: EventoAsistenciaDTO) {
     setCerrarError(null);
-    setCerrarModal({ id: ev.id, titulo: ev.titulo });
+    setCerrarModal({ id: ev.id, titulo: ev.titulo, variant: "cerrar" });
+  }
+
+  function solicitarReabrirPase(ev: EventoAsistenciaDTO) {
+    setCerrarError(null);
+    setCerrarModal({ id: ev.id, titulo: ev.titulo, variant: "reabrir" });
   }
 
   async function confirmarCerrarPase(codigoCierre: string) {
     if (!cerrarModal) return;
     const eventoId = cerrarModal.id;
+    const reabrir = cerrarModal.variant === "reabrir";
     setAccionandoId(eventoId);
     setCerrarError(null);
     setMensaje(null);
     try {
-      const res = await apiFetch(`/api/asistencia/eventos/${eventoId}/cerrar`, {
+      const res = await apiFetch(`/api/asistencia/eventos/${eventoId}/${reabrir ? "reabrir" : "cerrar"}`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ codigoCierre }),
       });
       const body = (await res.json()) as { error?: string };
-      if (!res.ok) throw new Error(body.error ?? "No se pudo cerrar el evento");
+      if (!res.ok) throw new Error(body.error ?? (reabrir ? "No se pudo reabrir el evento" : "No se pudo cerrar el evento"));
       setCerrarModal(null);
-      setMensaje("Evento cerrado.");
+      setMensaje(
+        reabrir
+          ? "Evento reabierto. Los registros anteriores se conservan."
+          : "Evento cerrado.",
+      );
       await load();
     } catch (err) {
       const msg = err instanceof Error ? err.message : "Error";
@@ -271,6 +285,16 @@ export default function AsistenciaPage() {
                   {accionandoId === ev.id ? "Cerrando…" : "Cerrar evento"}
                 </button>
               ) : null}
+              {isStaff && ev.estado === "CERRADO" ? (
+                <button
+                  type="button"
+                  className="btn-secondary btn-sm btn-responsive"
+                  disabled={accionandoId === ev.id}
+                  onClick={() => solicitarReabrirPase(ev)}
+                >
+                  {accionandoId === ev.id ? "Reabriendo…" : "Reabrir evento"}
+                </button>
+              ) : null}
               <Link
                 href={`/asistencia/eventos/${ev.id}`}
                 className="btn-primary btn-sm btn-responsive"
@@ -288,6 +312,7 @@ export default function AsistenciaPage() {
 
       <CerrarEventoAsistenciaModal
         open={cerrarModal != null}
+        variant={cerrarModal?.variant ?? "cerrar"}
         tituloEvento={cerrarModal?.titulo}
         busy={cerrarModal != null && accionandoId === cerrarModal.id}
         error={cerrarError}
